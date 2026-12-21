@@ -13,6 +13,7 @@ import { deleteProduct } from "@/lib/actions";
 import { ITEM_LABEL } from "@/lib/labels";
 import { formatNumber, formatRupiah } from "@/lib/money";
 import { submit } from "@/lib/submit";
+import { cn } from "@/lib/utils";
 import { ItemDialog } from "./item-dialog";
 
 export type ItemRow = {
@@ -26,6 +27,9 @@ export type ItemRow = {
   stock: number;
   minStock: number;
 };
+
+/** Keuntungan per sekali jual, sebelum diskon. */
+const profitOf = (item: ItemRow) => item.sellPrice - (item.costPrice ?? 0);
 
 export function ItemList({ type, items, isAdmin }: { type: ItemType; items: ItemRow[]; isAdmin: boolean }) {
   const label = ITEM_LABEL[type];
@@ -54,6 +58,25 @@ export function ItemList({ type, items, isAdmin }: { type: ItemType; items: Item
       meta: { numeric: true },
       cell: ({ row }) => formatRupiah(row.original.sellPrice),
     });
+    if (isAdmin && !hasStock) {
+      list.push({
+        id: "profit",
+        accessorFn: profitOf,
+        header: "Keuntungan",
+        meta: { numeric: true },
+        cell: ({ row: { original: p } }) => {
+          const profit = profitOf(p);
+          return (
+            <span className={cn("font-semibold", profit < 0 ? "text-danger" : "text-success")}>
+              {formatRupiah(profit)}
+              {p.sellPrice > 0 && (
+                <span className="ml-1.5 font-normal text-muted">({Math.round((profit / p.sellPrice) * 100)}%)</span>
+              )}
+            </span>
+          );
+        },
+      });
+    }
     if (hasStock) {
       list.push({
         accessorKey: "stock",
