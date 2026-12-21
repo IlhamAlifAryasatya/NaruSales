@@ -20,7 +20,7 @@ export async function listSales(db: PrismaClient, actor: Actor, { query, status,
       status === "TERBUKA" ? { paymentStatus: { not: "PAID" } } : {},
       status && status !== "BATAL" && status !== "TERBUKA" ? { paymentStatus: status } : {},
       range ? { date: dateFilter(range) } : {},
-      query ? { OR: [{ invoiceNumber: { contains: query } }, { customer: { name: { contains: query } } }] } : {},
+      query ? { OR: [{ invoiceNumber: { contains: query, mode: "insensitive" } }, { customer: { name: { contains: query, mode: "insensitive" } } }] } : {},
     ],
   };
   const [sales, count] = await Promise.all([

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays, startOfDay, today } from "@/lib/dates";
 import { adjustStock, deleteCustomer, deleteProduct, saveProduct, saveUser } from "@/lib/services/master";
 import { buildReport, getDashboard } from "@/lib/services/reports";
@@ -9,7 +9,7 @@ let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
   t = await createTestDb();
 });
-afterEach(() => t.close());
+afterAll(() => t.db.$disconnect());
 
 const line = (productId: string, qty: number, discount = 0) => ({ productId, qty, discount });
 const stockOf = async (id: string) => (await t.db.product.findUniqueOrThrow({ where: { id } })).stock;

@@ -13,11 +13,17 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "predev": "node scripts/db-local.mjs",
+    "prestart": "node scripts/db-local.mjs",
+    "pretest": "node scripts/db-local.mjs --test",
+    "vercel-build": "prisma migrate deploy && next build",
+    "db:local": "node scripts/db-local.mjs",
+    "db:admin": "tsx scripts/create-admin.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.24",
-    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@react-pdf/renderer": "^4.9.2",
     "@tanstack/react-table": "^8.21.3",
@@ -41,7 +47,6 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",

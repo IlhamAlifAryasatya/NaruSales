@@ -48,6 +48,7 @@ next-env.d.ts
 *.db-journal
 *.db-wal
 *.db-shm
+/.pgdata/
 
 # prisma client hasil generate
 /generated/

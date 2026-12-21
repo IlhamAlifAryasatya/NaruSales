@@ -21,15 +21,17 @@ Aplikasi web pencatatan dan laporan penjualan untuk Narumi Skincare. Kasir menca
 
 ## Menjalankan
 
-Butuh Node.js 22 atau lebih baru.
+Butuh Node.js 22 atau lebih baru dan PostgreSQL.
 
 ```bash
 npm install
 cp .env.example .env    # lalu isi AUTH_SECRET
-npm run db:deploy       # buat tabel
-npm run db:seed         # isi data contoh
+npm run db:local        # nyalakan database lokal dan buat tabel
+npm run db:seed         # isi data contoh (opsional)
 npm run dev             # buka http://localhost:3000
 ```
+
+`npm run dev` otomatis menyalakan database lokal di port 5433 dengan data di folder `.pgdata`. PostgreSQL lain di komputer tidak terpengaruh.
 
 Akun contoh dari seed:
 
@@ -41,6 +43,20 @@ Akun contoh dari seed:
 Ganti kedua password ini di menu Pengguna sebelum dipakai sungguhan.
 
 Nama, alamat, dan telepon toko di faktur diatur lewat `STORE_NAME`, `STORE_ADDRESS`, dan `STORE_PHONE` di `.env`.
+
+## Online di Vercel
+
+1. Import repo ini di [vercel.com/new](https://vercel.com/new).
+2. Di tab Storage, buat database **Neon** dengan region Singapore dan hubungkan ke project. `DATABASE_URL` terisi otomatis.
+3. Di Settings > Environment Variables, tambahkan `AUTH_SECRET` (acak, minimal 32 karakter) serta `STORE_NAME`, `STORE_ADDRESS`, dan `STORE_PHONE`.
+4. Deploy ulang. Tabel dibuat otomatis saat build.
+5. Buat admin pertama dari komputer, dengan `DATABASE_URL` di `.env` diarahkan ke Neon:
+
+```bash
+npm run db:admin -- email@toko.com password-kuat "Nama Owner"
+```
+
+Jangan jalankan `db:seed` di database online karena password akun contohnya tertulis di halaman ini.
 
 ## Pintasan di Penjualan Baru
 
@@ -63,9 +79,8 @@ npm run build && npm start
 
 ## Teknis
 
-Next.js (App Router), TypeScript, Tailwind CSS, Prisma, SQLite, Auth.js, Zod, React Hook Form, TanStack Table, Recharts.
+Next.js (App Router), TypeScript, Tailwind CSS, Prisma, PostgreSQL, Auth.js, Zod, React Hook Form, TanStack Table, Recharts.
 
 - Nilai uang disimpan sebagai bilangan bulat Rupiah, maksimal Rp 2 miliar per faktur.
 - Batas hari mengikuti WIB.
 - Harga jual dan modal disalin ke setiap item saat transaksi, jadi laporan lama tidak berubah saat harga produk diperbarui.
-- Semua data ada di satu file `dev.db`. Cadangkan file ini secara berkala.

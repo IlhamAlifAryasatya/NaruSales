@@ -1,13 +1,17 @@
 import "server-only";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
 const globalForDb = globalThis as unknown as { db?: PrismaClient };
 
 function createClient() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL belum diatur. Salin .env.example menjadi .env.");
-  return new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) });
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("DATABASE_URL belum diatur. Salin .env.example menjadi .env.");
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString }),
+    // Database online punya jeda jaringan, jadi beri waktu lebih untuk faktur dengan banyak item.
+    transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+  });
 }
 
 export const db = globalForDb.db ?? createClient();

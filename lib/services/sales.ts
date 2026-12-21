@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { PaymentStatus } from "@/generated/prisma/enums";
 import { dayWithCurrentTime, startOfDay, toDay, today } from "@/lib/dates";
-import { UserError, isUniqueViolation } from "@/lib/errors";
+import { UserError } from "@/lib/errors";
 import { MAX_RUPIAH, formatRupiah } from "@/lib/money";
 import type { PaymentInput, SaleInput } from "@/lib/schemas";
 import { saleScope, type Actor } from "./access";
@@ -16,6 +16,8 @@ export function paymentStatus(total: number, paid: number): PaymentStatus {
 /** INV-YYYYMMDD-0001, berurutan per hari. Faktur batal tetap ikut dihitung. */
 async function nextInvoiceNumber(tx: Tx, day: string) {
   const prefix = `INV-${day.replaceAll("-", "")}-`;
+  // Kasir lain yang menyimpan di hari yang sama menunggu giliran, jadi nomor tidak pernah bentrok.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${prefix}))`;
   const existing = await tx.sale.findMany({
     where: { invoiceNumber: { startsWith: prefix } },
     select: { invoiceNumber: true },
@@ -88,7 +90,8 @@ async function insertSale(tx: Tx, actor: Actor, input: SaleInput) {
   for (const item of items) {
     qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.qty);
   }
-  for (const [productId, qty] of qtyByProduct) {
+  // Urutan tetap mencegah dua transaksi saling mengunci (deadlock).
+  for (const [productId, qty] of [...qtyByProduct].sort(([a], [b]) => (a < b ? -1 : 1))) {
     // Syarat stok ada di query, jadi dua kasir tidak bisa menjual barang terakhir yang sama.
     const { count } = await tx.product.updateMany({
       where: { id: productId, stock: { gte: qty } },
@@ -115,14 +118,7 @@ export async function createSale(db: PrismaClient, actor: Actor, input: SaleInpu
   if (input.dueDate && input.dueDate < input.date) {
     throw new UserError("Jatuh tempo tidak boleh sebelum tanggal faktur");
   }
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await db.$transaction((tx) => insertSale(tx, actor, input));
-    } catch (error) {
-      // Nomor faktur diambil kasir lain di saat bersamaan: ulangi dengan nomor berikutnya.
-      if (!isUniqueViolation(error) || attempt >= 5) throw error;
-    }
-  }
+  return db.$transaction((tx) => insertSale(tx, actor, input));
 }
 
 export async function addPayment(db: PrismaClient, actor: Actor, input: PaymentInput) {
@@ -165,7 +161,7 @@ export async function cancelSale(db: PrismaClient, actor: Actor, id: string) {
   return db.$transaction(async (tx) => {
     const { count } = await tx.sale.updateMany({ where: { id, isDeleted: false }, data: { isDeleted: true } });
     if (count === 0) throw new UserError("Faktur tidak ditemukan atau sudah dibatalkan");
-    const sale = await tx.sale.findUniqueOrThrow({ where: { id }, include: { items: true } });
+    const sale = await tx.sale.findUniqueOrThrow({ where: { id }, include: { items: { orderBy: { productId: "asc" } } } });
     for (const item of sale.items) {
       await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.qty } } });
       await tx.stockMovement.create({

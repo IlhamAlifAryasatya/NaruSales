@@ -1,12 +1,12 @@
 import "dotenv/config";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "../generated/prisma/client";
 import { addDays, startOfDay, today } from "../lib/dates";
 import { saveProduct } from "../lib/services/master";
 import { createSale } from "../lib/services/sales";
 
-const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL! }) });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 
 const PRODUCTS: [sku: string, name: string, category: string, cost: number, sell: number, stock: number][] = [
   ["FW-001", "Gentle Facial Wash 100ml", "Cleanser", 28_000, 49_000, 80],
