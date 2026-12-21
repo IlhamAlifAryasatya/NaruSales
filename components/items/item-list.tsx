@@ -58,7 +58,7 @@ export function ItemList({ type, items, isAdmin }: { type: ItemType; items: Item
       meta: { numeric: true },
       cell: ({ row }) => formatRupiah(row.original.sellPrice),
     });
-    if (isAdmin && !hasStock) {
+    if (isAdmin) {
       list.push({
         id: "profit",
         accessorFn: profitOf,
