@@ -35,7 +35,7 @@ async function insertSale(tx: Tx, actor: Actor, input: SaleInput) {
   // Harga selalu diambil dari database, bukan dari browser.
   const items = input.items.map((item) => {
     const product = byId.get(item.productId);
-    if (!product) throw new UserError("Ada produk yang sudah dihapus. Muat ulang halaman.");
+    if (!product) throw new UserError("Ada item yang sudah dihapus. Muat ulang halaman.");
     const gross = product.sellPrice * item.qty;
     if (item.discount > gross) throw new UserError(`Diskon ${product.name} melebihi harganya`);
     return {
@@ -86,8 +86,10 @@ async function insertSale(tx: Tx, actor: Actor, input: SaleInput) {
     select: { id: true, invoiceNumber: true, totalAmount: true, paidAmount: true },
   });
 
+  // Hanya produk yang punya stok; treatment dilewati.
   const qtyByProduct = new Map<string, number>();
   for (const item of items) {
+    if (byId.get(item.productId)?.type !== "PRODUCT") continue;
     qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.qty);
   }
   // Urutan tetap mencegah dua transaksi saling mengunci (deadlock).
@@ -161,7 +163,7 @@ export async function cancelSale(db: PrismaClient, actor: Actor, id: string) {
   return db.$transaction(async (tx) => {
     const { count } = await tx.sale.updateMany({ where: { id, isDeleted: false }, data: { isDeleted: true } });
     if (count === 0) throw new UserError("Faktur tidak ditemukan atau sudah dibatalkan");
-    const sale = await tx.sale.findUniqueOrThrow({ where: { id }, include: { items: { orderBy: { productId: "asc" } } } });
+    const sale = await tx.sale.findUniqueOrThrow({ where: { id }, include: { items: { where: { product: { type: "PRODUCT" } }, orderBy: { productId: "asc" } } } });
     for (const item of sale.items) {
       await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.qty } } });
       await tx.stockMovement.create({

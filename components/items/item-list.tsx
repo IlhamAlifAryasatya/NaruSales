@@ -1,19 +1,21 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Boxes, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { Boxes, Package, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { DataTable } from "@/components/data-table";
 import { StockDialog } from "@/components/stock-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Badge, PageHeader } from "@/components/ui/display";
+import type { ItemType } from "@/generated/prisma/enums";
 import { deleteProduct } from "@/lib/actions";
+import { ITEM_LABEL } from "@/lib/labels";
 import { formatNumber, formatRupiah } from "@/lib/money";
 import { submit } from "@/lib/submit";
-import { ProductDialog } from "./product-dialog";
+import { ItemDialog } from "./item-dialog";
 
-export type ProductRow = {
+export type ItemRow = {
   id: string;
   sku: string;
   name: string;
@@ -25,33 +27,35 @@ export type ProductRow = {
   minStock: number;
 };
 
-export function ProductList({ products, isAdmin }: { products: ProductRow[]; isAdmin: boolean }) {
-  const [editing, setEditing] = useState<ProductRow | "new" | null>(null);
-  const [adjusting, setAdjusting] = useState<ProductRow | null>(null);
-  const categories = useMemo(() => [...new Set(products.flatMap((p) => p.category ?? []))].sort(), [products]);
+export function ItemList({ type, items, isAdmin }: { type: ItemType; items: ItemRow[]; isAdmin: boolean }) {
+  const label = ITEM_LABEL[type];
+  const hasStock = type === "PRODUCT";
+  const [editing, setEditing] = useState<ItemRow | "new" | null>(null);
+  const [adjusting, setAdjusting] = useState<ItemRow | null>(null);
+  const categories = useMemo(() => [...new Set(items.flatMap((p) => p.category ?? []))].sort(), [items]);
 
   const columns = useMemo(() => {
-    const list: ColumnDef<ProductRow>[] = [
-      { accessorKey: "sku", header: "SKU" },
-      { accessorKey: "name", header: "Nama Produk", cell: ({ row }) => <span className="font-medium">{row.original.name}</span> },
+    const list: ColumnDef<ItemRow>[] = [
+      { accessorKey: "sku", header: "Kode" },
+      { accessorKey: "name", header: `Nama ${label}`, cell: ({ row }) => <span className="font-medium">{row.original.name}</span> },
       { accessorKey: "category", header: "Kategori", cell: ({ row }) => row.original.category ?? "-" },
     ];
     if (isAdmin) {
       list.push({
         accessorKey: "costPrice",
-        header: "Harga Modal",
+        header: hasStock ? "Harga Modal" : "Modal Bahan",
         meta: { numeric: true },
         cell: ({ row }) => formatRupiah(row.original.costPrice ?? 0),
       });
     }
-    list.push(
-      {
-        accessorKey: "sellPrice",
-        header: "Harga Jual",
-        meta: { numeric: true },
-        cell: ({ row }) => formatRupiah(row.original.sellPrice),
-      },
-      {
+    list.push({
+      accessorKey: "sellPrice",
+      header: hasStock ? "Harga Jual" : "Harga",
+      meta: { numeric: true },
+      cell: ({ row }) => formatRupiah(row.original.sellPrice),
+    });
+    if (hasStock) {
+      list.push({
         accessorKey: "stock",
         header: "Stok",
         meta: { numeric: true },
@@ -63,8 +67,8 @@ export function ProductList({ products, isAdmin }: { products: ProductRow[]; isA
             {formatNumber(p.stock)}
           </span>
         ),
-      },
-    );
+      });
+    }
     if (isAdmin) {
       list.push({
         id: "actions",
@@ -72,17 +76,19 @@ export function ProductList({ products, isAdmin }: { products: ProductRow[]; isA
         meta: { numeric: true },
         cell: ({ row: { original: p } }) => (
           <span className="inline-flex">
-            <Button variant="ghost" size="icon" title="Restock / sesuaikan stok" aria-label={`Sesuaikan stok ${p.name}`} onClick={() => setAdjusting(p)}>
-              <Boxes />
-            </Button>
+            {hasStock && (
+              <Button variant="ghost" size="icon" title="Restock / sesuaikan stok" aria-label={`Sesuaikan stok ${p.name}`} onClick={() => setAdjusting(p)}>
+                <Boxes />
+              </Button>
+            )}
             <Button variant="ghost" size="icon" title="Ubah" aria-label={`Ubah ${p.name}`} onClick={() => setEditing(p)}>
               <Pencil />
             </Button>
             <ConfirmDialog
               title={`Hapus ${p.name}?`}
-              description="Produk tidak bisa dijual lagi. Riwayat penjualan dan laporannya tetap tersimpan."
-              confirmLabel="Hapus produk"
-              onConfirm={async () => Boolean(await submit(deleteProduct({ id: p.id }), "Produk dihapus"))}
+              description="Tidak bisa dijual lagi. Riwayat penjualan dan laporannya tetap tersimpan."
+              confirmLabel="Hapus"
+              onConfirm={async () => Boolean(await submit(deleteProduct({ id: p.id }), `${label} dihapus`))}
               trigger={(open) => (
                 <Button variant="ghost" size="icon" title="Hapus" aria-label={`Hapus ${p.name}`} onClick={open}>
                   <Trash2 />
@@ -94,20 +100,20 @@ export function ProductList({ products, isAdmin }: { products: ProductRow[]; isA
       });
     }
     return list;
-  }, [isAdmin]);
+  }, [isAdmin, hasStock, label]);
 
-  const addButton = isAdmin && <Button onClick={() => setEditing("new")}><Plus /> Tambah Produk</Button>;
+  const addButton = isAdmin && <Button onClick={() => setEditing("new")}><Plus /> Tambah {label}</Button>;
   return (
     <>
-      <PageHeader title="Produk">{addButton}</PageHeader>
+      <PageHeader title={label}>{addButton}</PageHeader>
       <DataTable
-        data={products}
+        data={items}
         columns={columns}
-        searchPlaceholder="Cari SKU, nama, atau kategori"
-        empty={{ icon: Package, title: "Belum ada produk", action: addButton }}
+        searchPlaceholder="Cari kode, nama, atau kategori"
+        empty={{ icon: hasStock ? Package : Sparkles, title: `Belum ada ${label.toLowerCase()}`, action: addButton }}
       />
       {editing && (
-        <ProductDialog product={editing === "new" ? null : editing} categories={categories} onClose={() => setEditing(null)} />
+        <ItemDialog type={type} item={editing === "new" ? null : editing} categories={categories} onClose={() => setEditing(null)} />
       )}
       {adjusting && <StockDialog products={[adjusting]} onClose={() => setAdjusting(null)} />}
     </>

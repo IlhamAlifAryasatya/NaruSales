@@ -39,6 +39,32 @@ export function MoneyInput({ value, onChange, className, ...props }: MoneyInputP
   );
 }
 
+type PercentInputProps = Omit<ComponentProps<"input">, "value" | "onChange"> & {
+  value: string;
+  onChange: (value: string) => void;
+};
+
+/** Kolom persen: cukup ketik angkanya, tanda % sudah ada. */
+export function PercentInput({ value, onChange, className, ...props }: PercentInputProps) {
+  return (
+    <span className="relative block">
+      <Input
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="0"
+        className={cn("pr-7 text-right tabular-nums", className)}
+        value={value}
+        onChange={(e) => {
+          const next = e.target.value.replace(".", ",").replace("%", "");
+          if (/^\d{0,3}(,\d{0,2})?$/.test(next)) onChange(next);
+        }}
+        {...props}
+      />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">%</span>
+    </span>
+  );
+}
+
 type FieldProps = {
   label: string;
   error?: string;

@@ -3,7 +3,8 @@ import { formatNumber, formatRupiah } from "./money";
 
 export const REPORTS = {
   ringkasan: "Ringkasan",
-  produk: "Per Produk",
+  produk: "Produk",
+  treatment: "Treatment",
   pelanggan: "Per Pelanggan",
   piutang: "Piutang Belum Lunas",
 } as const;

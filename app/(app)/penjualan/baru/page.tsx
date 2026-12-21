@@ -11,7 +11,7 @@ export default async function NewSalePage() {
     db.product.findMany({
       where: { isDeleted: false },
       orderBy: { name: "asc" },
-      select: { id: true, sku: true, name: true, sellPrice: true, stock: true },
+      select: { id: true, type: true, sku: true, name: true, sellPrice: true, stock: true },
     }),
     db.customer.findMany({
       where: { isDeleted: false },

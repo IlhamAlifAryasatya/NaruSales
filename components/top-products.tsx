@@ -7,7 +7,7 @@ type Item = { name: string; qty: number };
 
 export function TopProducts({ products }: { products: Item[] }) {
   return (
-    <figure className="p-4" aria-label={`Produk terlaris: ${products.map((p) => `${p.name} ${p.qty} terjual`).join(", ")}`}>
+    <figure className="p-4" aria-label={`Terlaris: ${products.map((p) => `${p.name} ${p.qty} terjual`).join(", ")}`}>
       <ResponsiveContainer width="100%" height={products.length * 48 + 8}>
         <BarChart data={products} layout="vertical" margin={{ top: 0, right: 44, bottom: 0, left: 0 }}>
           <XAxis type="number" hide domain={[0, "dataMax"]} />

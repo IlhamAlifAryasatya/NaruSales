@@ -45,7 +45,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/laporan">
       </nav>
       {report.range && <div className="mb-4"><RangeFilter preset={range.preset} from={range.from} to={range.to} /></div>}
       {report.summary.length > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
           {report.summary.map((item) => (
             <Card key={item.label} className="p-4">
               <p className="text-muted">{item.label}</p>

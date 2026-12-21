@@ -18,13 +18,11 @@ export function parseRupiah(text: string) {
   return digits ? Math.min(Number(digits), MAX_RUPIAH) : 0;
 }
 
-/** Diskon bisa ditulis nominal ("5.000") atau persen ("10%" / "2,5%"). */
-export function parseDiscount(text: string, base: number) {
-  const percent = text.trim().match(/^(\d+(?:[.,]\d+)?)\s*%$/);
-  const value = percent
-    ? Math.round((base * Number(percent[1].replace(",", "."))) / 100)
-    : parseRupiah(text);
-  return Math.min(value, base);
+/** Diskon ditulis sebagai angka persen: "10" atau "2,5". Hasil di luar 0-100 berarti tidak valid. */
+export const parsePercent = (text: string) => Number(text.trim().replace(",", ".")) || 0;
+
+export function percentOf(percent: number, base: number) {
+  return Math.round((base * Math.min(Math.max(percent, 0), 100)) / 100);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { PackageCheck, Plus, ShoppingBag } from "lucide-react";
+import { PackageCheck, Plus, ShoppingBag, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TopProducts } from "@/components/top-products";
@@ -44,10 +44,16 @@ export default async function DashboardPage() {
         ))}
       </div>
       <div className="mt-4 grid items-start gap-4 grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card>
-          <h2 className="border-b px-4 py-3 font-semibold">5 Produk Terlaris Bulan Ini</h2>
-          {data.topProducts.length ? <TopProducts products={data.topProducts} /> : <EmptyState icon={ShoppingBag} title="Belum ada penjualan bulan ini" />}
-        </Card>
+        <div className="space-y-4">
+          <Card>
+            <h2 className="border-b px-4 py-3 font-semibold">5 Produk Terlaris Bulan Ini</h2>
+            {data.topProducts.length ? <TopProducts products={data.topProducts} /> : <EmptyState icon={ShoppingBag} title="Belum ada produk terjual bulan ini" />}
+          </Card>
+          <Card>
+            <h2 className="border-b px-4 py-3 font-semibold">5 Treatment Terlaris Bulan Ini</h2>
+            {data.topTreatments.length ? <TopProducts products={data.topTreatments} /> : <EmptyState icon={Sparkles} title="Belum ada treatment terjual bulan ini" />}
+          </Card>
+        </div>
         <Card>
           <h2 className="border-b px-4 py-3 font-semibold">Stok Menipis</h2>
           {data.lowStock.length ? (

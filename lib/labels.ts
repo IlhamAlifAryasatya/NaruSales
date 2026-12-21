@@ -1,6 +1,8 @@
-import type { PaymentMethod, PaymentStatus, Role } from "@/generated/prisma/enums";
+import type { ItemType, PaymentMethod, PaymentStatus, Role } from "@/generated/prisma/enums";
 
 export const GENERAL_CUSTOMER = "Pelanggan Umum";
+
+export const ITEM_LABEL: Record<ItemType, string> = { PRODUCT: "Produk", TREATMENT: "Treatment" };
 
 export const STATUS_LABEL: Record<PaymentStatus, string> = {
   PAID: "Lunas",

@@ -8,19 +8,25 @@ import { Combobox } from "@/components/combobox";
 import { CustomerDialog } from "@/components/customer-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, Kbd, PageHeader, Table, Td, Th, numeric } from "@/components/ui/display";
-import { Field, Input, MoneyInput, Select } from "@/components/ui/form";
+import { Field, Input, MoneyInput, PercentInput, Select } from "@/components/ui/form";
+import type { ItemType } from "@/generated/prisma/enums";
 import { createSale } from "@/lib/actions";
 import { today } from "@/lib/dates";
-import { GENERAL_CUSTOMER, METHOD_LABEL } from "@/lib/labels";
-import { formatNumber, formatRupiah, parseDiscount } from "@/lib/money";
+import { GENERAL_CUSTOMER, ITEM_LABEL, METHOD_LABEL } from "@/lib/labels";
+import { formatNumber, formatRupiah, parsePercent, percentOf } from "@/lib/money";
 import { submit } from "@/lib/submit";
 import { cn } from "@/lib/utils";
 import { SaleDone, type DoneInfo } from "./sale-done";
 
-type Product = { id: string; sku: string; name: string; sellPrice: number; stock: number };
+type Product = { id: string; type: ItemType; sku: string; name: string; sellPrice: number; stock: number };
 type Customer = { id: string; name: string; phone?: string | null };
 type Line = { productId: string; qty: string; discount: string };
 type Mode = "LUNAS" | "DP" | "TEMPO";
+
+/** Treatment tidak punya stok, jadi selalu bisa dijual. */
+const outOfStock = (p: Product, qty = 1) => p.type === "PRODUCT" && p.stock < qty;
+const stockInfo = (p: Product) => (p.type === "PRODUCT" ? `stok ${formatNumber(p.stock)}` : ITEM_LABEL.TREATMENT);
+const validPercent = (text: string) => parsePercent(text) >= 0 && parsePercent(text) <= 100;
 
 const MODES: Record<Mode, string> = { LUNAS: "Lunas", DP: "Sebagian / DP", TEMPO: "Tempo" };
 
@@ -57,8 +63,8 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
       id: p.id,
       label: p.name,
       code: p.sku,
-      detail: p.stock > 0 ? `${formatRupiah(p.sellPrice)} · stok ${formatNumber(p.stock)}` : "Stok habis",
-      disabled: p.stock <= 0,
+      detail: outOfStock(p) ? "Stok habis" : `${formatRupiah(p.sellPrice)} · ${stockInfo(p)}`,
+      disabled: outOfStock(p),
     })),
     [products],
   );
@@ -72,11 +78,11 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
     if (!product) return [];
     const qty = Math.max(0, Math.trunc(Number(line.qty) || 0));
     const gross = product.sellPrice * qty;
-    const discount = parseDiscount(line.discount, gross);
+    const discount = percentOf(parsePercent(line.discount), gross);
     return [{ ...line, product, count: qty, discountAmount: discount, subtotal: gross - discount }];
   });
   const subtotal = lines.reduce((sum, l) => sum + l.subtotal, 0);
-  const discount = parseDiscount(form.discount, subtotal);
+  const discount = percentOf(parsePercent(form.discount), subtotal);
   const total = subtotal - discount;
   const cash = form.method === "CASH";
   const change = form.mode === "LUNAS" && cash && form.received > 0 ? form.received - total : 0;
@@ -108,16 +114,17 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
     const scanned = code.length >= 4 && products.find((p) => p.sku.toLowerCase() === code);
     if (!scanned) return productInput.current?.focus();
     patchLine(line.productId, { qty: qtyBeforeEdit.current });
-    if (scanned.stock > 0) addProduct(scanned.id);
+    if (!outOfStock(scanned)) addProduct(scanned.id);
     else toast.error(`Stok ${scanned.name} habis`);
   }
 
   function findProblem() {
-    if (lines.length === 0) return "Tambahkan minimal satu produk";
+    if (lines.length === 0) return "Tambahkan minimal satu produk atau treatment";
     const empty = lines.find((l) => l.count < 1);
     if (empty) return `Isi jumlah ${empty.product.name}`;
-    const short = lines.find((l) => l.count > l.product.stock);
+    const short = lines.find((l) => outOfStock(l.product, l.count));
     if (short) return `Stok ${short.product.name} hanya ${formatNumber(short.product.stock)}`;
+    if (![form.discount, ...lines.map((l) => l.discount)].every(validPercent)) return "Diskon harus antara 0 dan 100 persen";
     if (form.mode === "DP" && form.received <= 0) return "Isi nominal DP";
     if (form.mode === "DP" && form.received >= total) return "DP harus lebih kecil dari total. Pilih Lunas bila dibayar penuh.";
     if (change < 0) return `Uang diterima kurang ${formatRupiah(-change)}`;
@@ -178,8 +185,8 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
               ref={productInput}
               autoFocus
               className="flex-1"
-              label="Cari produk"
-              placeholder="Ketik nama produk atau scan barcode, lalu Enter"
+              label="Cari produk atau treatment"
+              placeholder="Ketik nama produk / treatment atau scan barcode, lalu Enter"
               options={productOptions}
               onSelect={(option) => addProduct(option.id)}
             />
@@ -187,13 +194,13 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
           </div>
           {lines.length === 0 ? (
             <p className="px-4 py-16 text-center text-muted">
-              {products.length ? "Belum ada barang. Cari produk di atas untuk mulai." : "Belum ada produk yang bisa dijual."}
+              {products.length ? "Belum ada item. Cari produk atau treatment di atas untuk mulai." : "Belum ada produk atau treatment yang bisa dijual."}
             </p>
           ) : (
             <Table>
               <thead>
                 <tr>
-                  <Th>Produk</Th>
+                  <Th>Produk / Treatment</Th>
                   <Th className="text-right">Harga</Th>
                   <Th className="text-right">Qty</Th>
                   <Th className="text-right">Diskon</Th>
@@ -204,13 +211,13 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
               <tbody ref={tableBody}>
                 {lines.map((line) => {
                   const { product } = line;
-                  const short = line.count > product.stock;
+                  const short = outOfStock(product, line.count);
                   return (
                     <tr key={line.productId}>
                       <Td className="min-w-44">
                         <p className="font-medium">{product.name}</p>
                         <p className={cn("text-xs", short ? "font-semibold text-danger" : "text-muted")}>
-                          {product.sku} · stok {formatNumber(product.stock)}
+                          {product.sku} · {stockInfo(product)}
                         </p>
                       </Td>
                       <Td className={numeric}>{formatRupiah(product.sellPrice)}</Td>
@@ -232,13 +239,11 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
                         />
                       </Td>
                       <Td className="w-32">
-                        <Input
+                        <PercentInput
                           aria-label={`Diskon ${product.name}`}
-                          placeholder="Rp / %"
-                          autoComplete="off"
-                          className="text-right"
+                          aria-invalid={!validPercent(line.discount)}
                           value={line.discount}
-                          onChange={(e) => patchLine(line.productId, { discount: e.target.value })}
+                          onChange={(discount) => patchLine(line.productId, { discount })}
                           onKeyDown={(e) => e.key === "Enter" && productInput.current?.focus()}
                         />
                       </Td>
@@ -290,8 +295,8 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
             <Field label="Tanggal">
               <Input type="date" max={today()} value={form.date} onChange={(e) => e.target.value && patch({ date: e.target.value })} />
             </Field>
-            <Field label="Diskon Faktur">
-              <Input placeholder="Rp / %" autoComplete="off" className="text-right" value={form.discount} onChange={(e) => patch({ discount: e.target.value })} />
+            <Field label="Diskon Faktur" error={validPercent(form.discount) ? undefined : "Maksimal 100%"}>
+              <PercentInput value={form.discount} onChange={(discount) => patch({ discount })} />
             </Field>
           </div>
 

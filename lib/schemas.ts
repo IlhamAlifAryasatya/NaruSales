@@ -30,8 +30,9 @@ export const loginSchema = z.object({ email, password: z.string().min(1, "Passwo
 
 export const productSchema = z.object({
   id: id.optional(),
-  sku: text("SKU", 50).transform((v) => v.toUpperCase()),
-  name: text("Nama produk"),
+  type: z.enum(["PRODUCT", "TREATMENT"]),
+  sku: text("Kode", 50).transform((v) => v.toUpperCase()),
+  name: text("Nama"),
   category: optionalText(80),
   costPrice: money,
   sellPrice: money,
@@ -64,7 +65,7 @@ export const saleSchema = z.object({
   notes: optionalText(),
   items: z
     .array(z.object({ productId: id, qty: positiveQty, discount: money }))
-    .min(1, "Tambahkan minimal satu produk")
+    .min(1, "Tambahkan minimal satu produk atau treatment")
     .max(200, "Maksimal 200 baris per faktur"),
   payment: z.object({ amount: money, method }),
   /** Total yang dilihat kasir; ditolak bila harga produk berubah di tengah jalan. */

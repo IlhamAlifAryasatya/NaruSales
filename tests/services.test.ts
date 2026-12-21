@@ -77,6 +77,29 @@ describe("penjualan", () => {
   });
 });
 
+describe("treatment", () => {
+  it("dijual tanpa stok dan laporannya terpisah dari produk", async () => {
+    const facial = await saveProduct(t.db, {
+      type: "TREATMENT", sku: "TR", name: "Facial", category: null, costPrice: 30_000, sellPrice: 100_000, minStock: 0, initialStock: 9,
+    });
+    const { id } = await createSale(
+      t.db, t.staff, saleInput([line(t.a.id, 1), line(facial.id, 3)], 279_000, { discount: 31_000 }),
+    );
+    expect(await stockOf(facial.id)).toBe(0);
+    expect(await t.db.stockMovement.count({ where: { productId: facial.id } })).toBe(0);
+    const [summary, products, treatments] = await Promise.all(
+      (["ringkasan", "produk", "treatment"] as const).map((kind) => buildReport(t.db, kind, range)),
+    );
+    expect(products.totals).toMatchObject({ qty: 1, revenue: 9_000, cost: 6_000 });
+    expect(treatments.totals).toMatchObject({ qty: 3, revenue: 270_000, cost: 90_000 });
+    expect(summary.totals).toMatchObject({ product: 9_000, treatment: 270_000, revenue: 279_000 });
+    await expect(adjustStock(t.db, { productId: facial.id, type: "IN", qty: 1, reason: "RESTOCK", note: null })).rejects.toThrow();
+    await cancelSale(t.db, t.admin, id);
+    expect(await stockOf(facial.id)).toBe(0);
+    expect(await stockOf(t.a.id)).toBe(10);
+  });
+});
+
 describe("pembayaran", () => {
   it("mencicil sampai lunas dan menolak kelebihan bayar", async () => {
     const { id } = await createSale(t.db, t.staff, saleInput([line(t.a.id, 1)], 10_000, unpaid));
@@ -162,7 +185,7 @@ describe("data master", () => {
     await deleteProduct(t.db, t.a.id);
     await deleteProduct(t.db, t.b.id);
     expect(await t.db.product.findMany()).toMatchObject([{ sku: "A", isDeleted: true }]);
-    const reuse = { sku: "A", name: "x", category: null, costPrice: 1, sellPrice: 1, minStock: 1, initialStock: 0 };
+    const reuse = { type: "PRODUCT" as const, sku: "A", name: "x", category: null, costPrice: 1, sellPrice: 1, minStock: 1, initialStock: 0 };
     await expect(saveProduct(t.db, reuse)).rejects.toThrow("sudah dihapus");
   });
 

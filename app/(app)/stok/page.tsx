@@ -16,7 +16,7 @@ export default async function StockPage() {
       select: { id: true, createdAt: true, qtyChange: true, reason: true, product: { select: { sku: true, name: true } } },
     }),
     db.product.findMany({
-      where: { isDeleted: false },
+      where: { type: "PRODUCT", isDeleted: false },
       orderBy: { name: "asc" },
       select: { id: true, sku: true, name: true, stock: true },
     }),

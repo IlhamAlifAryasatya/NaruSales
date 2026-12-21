@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Boxes, ChartColumn, HandCoins, LayoutDashboard, LogOut, Menu, Package, Plus, ReceiptText, UserCog, Users, X,
+  Boxes, ChartColumn, HandCoins, LayoutDashboard, LogOut, Menu, Package, Plus, ReceiptText, Sparkles, UserCog, Users, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/penjualan", label: "Penjualan", icon: ReceiptText },
   { href: "/piutang", label: "Piutang", icon: HandCoins },
   { href: "/produk", label: "Produk", icon: Package },
+  { href: "/treatment", label: "Treatment", icon: Sparkles },
   { href: "/pelanggan", label: "Pelanggan", icon: Users },
   { href: "/stok", label: "Mutasi Stok", icon: Boxes, admin: true },
   { href: "/laporan", label: "Laporan", icon: ChartColumn, admin: true },

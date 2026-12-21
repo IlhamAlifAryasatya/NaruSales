@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, dateFilter, isValidDay, presetRange, resolveRange, toDay } from "@/lib/dates";
-import { allocate, formatRupiah, parseDiscount, parseRupiah } from "@/lib/money";
+import { allocate, formatRupiah, parsePercent, parseRupiah, percentOf } from "@/lib/money";
 
 describe("uang", () => {
   it("memformat dan membaca Rupiah", () => {
@@ -10,11 +10,11 @@ describe("uang", () => {
     expect(parseRupiah("Rp 150.000")).toBe(150000);
     expect(parseRupiah("")).toBe(0);
   });
-  it("membaca diskon nominal dan persen, dibatasi harga dasar", () => {
-    expect(parseDiscount("10%", 85_000)).toBe(8_500);
-    expect(parseDiscount("2,5%", 100_000)).toBe(2_500);
-    expect(parseDiscount("5.000", 85_000)).toBe(5_000);
-    expect(parseDiscount("200%", 1_000)).toBe(1_000);
+  it("membaca diskon sebagai persen tanpa perlu mengetik %", () => {
+    expect(percentOf(parsePercent("10"), 85_000)).toBe(8_500);
+    expect(percentOf(parsePercent("2,5"), 100_000)).toBe(2_500);
+    expect(percentOf(parsePercent(""), 100_000)).toBe(0);
+    expect(percentOf(parsePercent("200"), 1_000)).toBe(1_000);
   });
   it("membagi nominal tanpa selisih pembulatan", () => {
     expect(allocate(100, [1, 1, 1])).toEqual([34, 33, 33]);

@@ -5,21 +5,23 @@ import { formatNumber } from "@/lib/money";
 import type { CustomerInput, ProductInput, StockInput, UserInput } from "@/lib/schemas";
 import type { Actor } from "./access";
 
-export async function saveProduct(db: PrismaClient, { id, initialStock, ...data }: ProductInput) {
+export async function saveProduct(db: PrismaClient, { id, type, initialStock, ...data }: ProductInput) {
   const sameSku = await db.product.findUnique({ where: { sku: data.sku } });
   if (sameSku && sameSku.id !== id) {
     throw new UserError(
       sameSku.isDeleted
-        ? `SKU ${data.sku} pernah dipakai produk yang sudah dihapus (${sameSku.name})`
-        : `SKU ${data.sku} sudah dipakai ${sameSku.name}`,
+        ? `Kode ${data.sku} pernah dipakai item yang sudah dihapus (${sameSku.name})`
+        : `Kode ${data.sku} sudah dipakai ${sameSku.name}`,
     );
   }
-  if (id) return db.product.update({ where: { id }, data, select: { id: true } });
+  if (id) return db.product.update({ where: { id, type }, data, select: { id: true } });
+  const stock = type === "PRODUCT" ? initialStock : 0;
   return db.product.create({
     data: {
       ...data,
-      stock: initialStock,
-      movements: initialStock > 0 ? { create: { qtyChange: initialStock, reason: "STOK AWAL" } } : undefined,
+      type,
+      stock,
+      movements: stock > 0 ? { create: { qtyChange: stock, reason: "STOK AWAL" } } : undefined,
     },
     select: { id: true },
   });
@@ -40,7 +42,7 @@ export async function deleteProduct(db: PrismaClient, id: string) {
 export async function adjustStock(db: PrismaClient, input: StockInput) {
   const qtyChange = input.type === "IN" ? input.qty : -input.qty;
   return db.$transaction(async (tx) => {
-    const product = await tx.product.findFirst({ where: { id: input.productId, isDeleted: false } });
+    const product = await tx.product.findFirst({ where: { id: input.productId, type: "PRODUCT", isDeleted: false } });
     if (!product) throw new UserError("Produk tidak ditemukan");
     const { count } = await tx.product.updateMany({
       where: { id: product.id, stock: { gte: -qtyChange } },

@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import type { ItemType } from "@/generated/prisma/enums";
 import { dateFilter, startOfDay, toDay, today, type DayRange } from "@/lib/dates";
-import { GENERAL_CUSTOMER, STATUS_LABEL } from "@/lib/labels";
+import { GENERAL_CUSTOMER, ITEM_LABEL, STATUS_LABEL } from "@/lib/labels";
 import { allocate } from "@/lib/money";
 import type { Report, ReportKind } from "@/lib/report-types";
 import type { Actor } from "./access";
@@ -13,22 +14,36 @@ function upsert<T>(map: Map<string, T>, key: string, initial: () => T) {
   return value;
 }
 
+/** Diskon faktur dibagi proporsional ke item agar total semua laporan saling cocok. */
+const netRevenue = (sale: { totalAmount: number; items: { subtotal: number }[] }) =>
+  allocate(sale.totalAmount, sale.items.map((i) => i.subtotal));
+
 async function summaryReport(db: PrismaClient, range: DayRange): Promise<Report> {
   const sales = await db.sale.findMany({
     where: { isDeleted: false, date: dateFilter(range) },
     orderBy: { date: "asc" },
-    select: { date: true, totalAmount: true, items: { select: { qty: true, unitCost: true } } },
+    select: {
+      date: true,
+      totalAmount: true,
+      items: { select: { qty: true, unitCost: true, subtotal: true, product: { select: { type: true } } } },
+    },
   });
-  const days = new Map<string, { count: number; revenue: number; cost: number }>();
+  const days = new Map<string, { count: number; product: number; treatment: number; revenue: number; cost: number }>();
   for (const sale of sales) {
-    const row = upsert(days, toDay(sale.date), () => ({ count: 0, revenue: 0, cost: 0 }));
+    const row = upsert(days, toDay(sale.date), () => ({ count: 0, product: 0, treatment: 0, revenue: 0, cost: 0 }));
     row.count += 1;
     row.revenue += sale.totalAmount;
+    const net = netRevenue(sale);
+    sale.items.forEach((item, i) => {
+      row[item.product.type === "PRODUCT" ? "product" : "treatment"] += net[i];
+    });
     row.cost += sumOf(sale.items, (i) => i.unitCost * i.qty);
   }
   const rows = [...days].map(([day, r]) => ({ date: startOfDay(day), ...r, profit: r.revenue - r.cost }));
   const totals = {
     count: sumOf(rows, (r) => r.count),
+    product: sumOf(rows, (r) => r.product),
+    treatment: sumOf(rows, (r) => r.treatment),
     revenue: sumOf(rows, (r) => r.revenue),
     cost: sumOf(rows, (r) => r.cost),
     profit: sumOf(rows, (r) => r.profit),
@@ -38,6 +53,8 @@ async function summaryReport(db: PrismaClient, range: DayRange): Promise<Report>
     title: "Laporan Ringkasan Penjualan",
     range,
     summary: [
+      { label: "Omzet Produk", value: totals.product, type: "money" },
+      { label: "Omzet Treatment", value: totals.treatment, type: "money" },
       { label: "Total Omzet", value: totals.revenue, type: "money" },
       { label: "Total Modal", value: totals.cost, type: "money" },
       { label: "Laba Kotor", value: totals.profit, type: "money" },
@@ -46,7 +63,9 @@ async function summaryReport(db: PrismaClient, range: DayRange): Promise<Report>
     columns: [
       { key: "date", label: "Tanggal", type: "date" },
       { key: "count", label: "Transaksi", type: "number" },
-      { key: "revenue", label: "Omzet", type: "money" },
+      { key: "product", label: "Omzet Produk", type: "money" },
+      { key: "treatment", label: "Omzet Treatment", type: "money" },
+      { key: "revenue", label: "Total Omzet", type: "money" },
       { key: "cost", label: "Modal", type: "money" },
       { key: "profit", label: "Laba Kotor", type: "money" },
     ],
@@ -55,7 +74,7 @@ async function summaryReport(db: PrismaClient, range: DayRange): Promise<Report>
   };
 }
 
-async function productReport(db: PrismaClient, range: DayRange): Promise<Report> {
+async function itemReport(db: PrismaClient, range: DayRange, type: ItemType): Promise<Report> {
   const sales = await db.sale.findMany({
     where: { isDeleted: false, date: dateFilter(range) },
     select: {
@@ -66,17 +85,23 @@ async function productReport(db: PrismaClient, range: DayRange): Promise<Report>
           qty: true,
           unitCost: true,
           subtotal: true,
-          product: { select: { sku: true, name: true } },
+          product: { select: { sku: true, name: true, type: true } },
         },
       },
     },
   });
   const products = new Map<string, { sku: string; name: string; qty: number; revenue: number; cost: number }>();
   for (const sale of sales) {
-    // Diskon faktur dibagi proporsional ke item agar total laporan ini sama dengan Ringkasan.
-    const net = allocate(sale.totalAmount, sale.items.map((i) => i.subtotal));
+    const net = netRevenue(sale);
     sale.items.forEach((item, index) => {
-      const row = upsert(products, item.productId, () => ({ ...item.product, qty: 0, revenue: 0, cost: 0 }));
+      if (item.product.type !== type) return;
+      const row = upsert(products, item.productId, () => ({
+        sku: item.product.sku,
+        name: item.product.name,
+        qty: 0,
+        revenue: 0,
+        cost: 0,
+      }));
       row.qty += item.qty;
       row.revenue += net[index];
       row.cost += item.unitCost * item.qty;
@@ -86,14 +111,14 @@ async function productReport(db: PrismaClient, range: DayRange): Promise<Report>
     .map((r) => ({ ...r, profit: r.revenue - r.cost }))
     .sort((a, b) => b.revenue - a.revenue);
   return {
-    kind: "produk",
-    title: "Laporan Penjualan per Produk",
+    kind: type === "PRODUCT" ? "produk" : "treatment",
+    title: `Laporan Penjualan ${ITEM_LABEL[type]}`,
     range,
     summary: [],
     columns: [
-      { key: "sku", label: "SKU", type: "text" },
-      { key: "name", label: "Produk", type: "text", width: 2.2 },
-      { key: "qty", label: "Qty Terjual", type: "number" },
+      { key: "sku", label: "Kode", type: "text" },
+      { key: "name", label: ITEM_LABEL[type], type: "text", width: 2.2 },
+      { key: "qty", label: type === "PRODUCT" ? "Qty Terjual" : "Jumlah", type: "number" },
       { key: "revenue", label: "Omzet", type: "money" },
       { key: "cost", label: "Modal", type: "money" },
       { key: "profit", label: "Laba Kotor", type: "money" },
@@ -205,7 +230,9 @@ export function buildReport(db: PrismaClient, kind: ReportKind, range: DayRange)
     case "ringkasan":
       return summaryReport(db, range);
     case "produk":
-      return productReport(db, range);
+      return itemReport(db, range, "PRODUCT");
+    case "treatment":
+      return itemReport(db, range, "TREATMENT");
     case "pelanggan":
       return customerReport(db, range);
     case "piutang":
@@ -224,7 +251,7 @@ export async function getDashboard(db: PrismaClient, actor: Actor) {
       select: {
         date: true,
         totalAmount: true,
-        items: { select: { productId: true, qty: true, product: { select: { name: true } } } },
+        items: { select: { productId: true, qty: true, product: { select: { name: true, type: true } } } },
       },
     }),
     db.sale.findMany({
@@ -232,16 +259,18 @@ export async function getDashboard(db: PrismaClient, actor: Actor) {
       select: { totalAmount: true, paidAmount: true, dueDate: true },
     }),
     db.product.findMany({
-      where: { isDeleted: false, stock: { lte: db.product.fields.minStock } },
+      where: { type: "PRODUCT", isDeleted: false, stock: { lte: db.product.fields.minStock } },
       orderBy: { stock: "asc" },
       select: { id: true, name: true, sku: true, stock: true, minStock: true },
     }),
   ]);
   const todaySales = sales.filter((s) => toDay(s.date) === now);
-  const products = new Map<string, { name: string; qty: number }>();
+  const items = new Map<string, { name: string; type: ItemType; qty: number }>();
   for (const item of sales.flatMap((s) => s.items)) {
-    upsert(products, item.productId, () => ({ name: item.product.name, qty: 0 })).qty += item.qty;
+    upsert(items, item.productId, () => ({ ...item.product, qty: 0 })).qty += item.qty;
   }
+  const top = (type: ItemType) =>
+    [...items.values()].filter((i) => i.type === type).sort((a, b) => b.qty - a.qty).slice(0, 5);
   const startToday = startOfDay(now);
   return {
     today: { revenue: sumOf(todaySales, (s) => s.totalAmount), count: todaySales.length },
@@ -251,7 +280,8 @@ export async function getDashboard(db: PrismaClient, actor: Actor) {
       count: receivables.length,
       overdue: receivables.filter((s) => s.dueDate && s.dueDate < startToday).length,
     },
-    topProducts: [...products.values()].sort((a, b) => b.qty - a.qty).slice(0, 5),
+    topProducts: top("PRODUCT"),
+    topTreatments: top("TREATMENT"),
     lowStock,
   };
 }
