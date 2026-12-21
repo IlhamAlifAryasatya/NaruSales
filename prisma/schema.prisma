@@ -1,0 +1,133 @@
+// Semua nilai uang disimpan sebagai Int dalam Rupiah penuh (bukan Float).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+enum PaymentStatus {
+  PAID
+  PARTIAL
+  UNPAID
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  QRIS
+  OTHER
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(STAFF)
+  isActive  Boolean  @default(true)
+  sales     Sale[]
+  createdAt DateTime @default(now())
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  address   String?
+  notes     String?
+  isDeleted Boolean  @default(false)
+  sales     Sale[]
+  createdAt DateTime @default(now())
+}
+
+model Product {
+  id        String          @id @default(cuid())
+  sku       String          @unique
+  name      String
+  category  String?
+  costPrice Int // harga modal
+  sellPrice Int // harga jual
+  stock     Int             @default(0)
+  minStock  Int             @default(5)
+  isDeleted Boolean         @default(false)
+  saleItems SaleItem[]
+  movements StockMovement[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+model Sale {
+  id            String        @id @default(cuid())
+  invoiceNumber String        @unique
+  customerId    String? // null = Pelanggan Umum
+  customer      Customer?     @relation(fields: [customerId], references: [id])
+  userId        String
+  user          User          @relation(fields: [userId], references: [id])
+  date          DateTime      @default(now())
+  dueDate       DateTime?
+  subtotal      Int
+  discount      Int           @default(0)
+  totalAmount   Int
+  paidAmount    Int           @default(0)
+  paymentStatus PaymentStatus @default(UNPAID)
+  notes         String?
+  isDeleted     Boolean       @default(false)
+  items         SaleItem[]
+  payments      Payment[]
+  createdAt     DateTime      @default(now())
+
+  @@index([isDeleted, date])
+  @@index([isDeleted, paymentStatus])
+  @@index([customerId])
+  @@index([userId])
+}
+
+model SaleItem {
+  id        String  @id @default(cuid())
+  saleId    String
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  qty       Int
+  unitPrice Int // snapshot harga jual saat transaksi
+  unitCost  Int // snapshot harga modal saat transaksi
+  discount  Int     @default(0)
+  subtotal  Int
+
+  @@index([saleId])
+  @@index([productId])
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  saleId    String
+  sale      Sale          @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  date      DateTime      @default(now())
+  amount    Int
+  method    PaymentMethod @default(CASH)
+  notes     String?
+  createdAt DateTime      @default(now())
+
+  @@index([saleId])
+}
+
+model StockMovement {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  qtyChange Int // positif = masuk, negatif = keluar
+  reason    String // contoh: "SALE: INV-...", "RESTOCK", "OPNAME"
+  createdAt DateTime @default(now())
+
+  @@index([productId, createdAt])
+  @@index([createdAt])
+}
