@@ -8,6 +8,7 @@ import { METHOD_LABEL } from "@/lib/labels";
 import { formatRupiah } from "@/lib/money";
 import { submit } from "@/lib/submit";
 import { FormActions } from "./form-actions";
+import { ProofInput, type ProofImage } from "./proof-input";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
 import { Field, Input, MoneyInput, Select } from "./ui/form";
@@ -29,6 +30,7 @@ function PaymentDialog({ saleId, invoiceNumber, remaining, onClose }: Props & { 
   const [method, setMethod] = useState("CASH");
   const [date, setDate] = useState(today);
   const [notes, setNotes] = useState("");
+  const [proof, setProof] = useState<ProofImage | null>(null);
   const [pending, setPending] = useState(false);
   const left = remaining - amount;
 
@@ -36,7 +38,7 @@ function PaymentDialog({ saleId, invoiceNumber, remaining, onClose }: Props & { 
     event.preventDefault();
     setPending(true);
     const saved = await submit(
-      addPayment({ saleId, amount, method, date, notes }),
+      addPayment({ saleId, amount, method, date, notes, proof }),
       left === 0 ? `${invoiceNumber} lunas` : "Pembayaran dicatat",
     );
     setPending(false);
@@ -64,6 +66,7 @@ function PaymentDialog({ saleId, invoiceNumber, remaining, onClose }: Props & { 
         <Field label="Catatan (opsional)" className="sm:col-span-2">
           <Input maxLength={200} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
+        <div className="sm:col-span-2"><ProofInput value={proof} onChange={setProof} /></div>
         <FormActions pending={pending} disabled={amount <= 0 || left < 0} onCancel={onClose} className="sm:col-span-2" />
       </form>
     </Dialog>

@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Combobox } from "@/components/combobox";
 import { CustomerDialog } from "@/components/customer-dialog";
+import { ProofInput, type ProofImage } from "@/components/proof-input";
 import { Button } from "@/components/ui/button";
 import { Card, Kbd, PageHeader, Table, Td, Th, numeric } from "@/components/ui/display";
 import { Field, Input, MoneyInput, PercentInput, Select } from "@/components/ui/form";
@@ -40,6 +41,7 @@ const emptyForm = () => ({
   mode: "LUNAS" as Mode,
   method: "CASH",
   received: 0,
+  proof: null as ProofImage | null,
 });
 
 export function SaleForm({ products, customers }: { products: Product[]; customers: Customer[] }) {
@@ -148,7 +150,7 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
         discount,
         notes: form.notes,
         items: lines.map((l) => ({ productId: l.productId, qty: l.count, discount: l.discountAmount })),
-        payment: { amount, method: form.method },
+        payment: { amount, method: form.method, proof: amount > 0 ? form.proof : null },
         expectedTotal: total,
       }),
     );
@@ -344,6 +346,7 @@ export function SaleForm({ products, customers }: { products: Product[]; custome
               <span>{formatRupiah(Math.abs(change))}</span>
             </p>
           )}
+          {form.mode !== "TEMPO" && <ProofInput value={form.proof} onChange={(proof) => patch({ proof })} />}
           {form.mode !== "LUNAS" && (
             <>
               <Field label="Jatuh Tempo (opsional)">

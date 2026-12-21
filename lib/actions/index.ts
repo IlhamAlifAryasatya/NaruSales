@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import * as schemas from "@/lib/schemas";
 import * as master from "@/lib/services/master";
+import * as proofs from "@/lib/services/proofs";
 import * as sales from "@/lib/services/sales";
 import { runAction } from "./run";
 
@@ -29,6 +30,9 @@ export async function createSale(input: unknown) {
 }
 export async function addPayment(input: unknown) {
   return runAction({ schema: schemas.paymentSchema, input }, (v, user) => sales.addPayment(db, user, v));
+}
+export async function saveProof(input: unknown) {
+  return runAction({ schema: schemas.proofSchema, input }, (v, user) => proofs.saveProof(db, user, v));
 }
 export async function cancelSale(input: unknown) {
   return runAction({ schema: schemas.idSchema, input, adminOnly: true }, (v, user) => sales.cancelSale(db, user, v.id));

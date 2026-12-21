@@ -15,7 +15,7 @@ const a4 = StyleSheet.create({
   totals: { width: 230, marginLeft: "auto", marginTop: 12, gap: 5 },
 });
 const COLUMNS = [
-  { label: "Produk", flex: 3, align: "left" },
+  { label: "Item", flex: 3, align: "left" },
   { label: "Qty", flex: 0.7, align: "right" },
   { label: "Harga", flex: 1.4, align: "right" },
   { label: "Diskon", flex: 1.3, align: "right" },

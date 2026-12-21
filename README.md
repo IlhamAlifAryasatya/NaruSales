@@ -4,10 +4,11 @@ Aplikasi web pencatatan dan laporan penjualan untuk Narumi Skincare. Kasir menca
 
 ## Fitur
 
-- **Penjualan:** input cepat dengan keyboard atau scanner barcode, diskon per item dan per faktur (Rp atau %), pembayaran lunas, DP, atau tempo
+- **Penjualan:** produk dan treatment dalam satu faktur, input cepat dengan keyboard atau scanner barcode, diskon persen per item dan per faktur, pembayaran lunas, DP, atau tempo
+- **Bukti pembayaran:** upload foto saat transaksi, saat mencatat cicilan, atau menyusul dari detail faktur
 - **Piutang:** cicilan sampai lunas, penanda faktur lewat tempo
 - **Stok:** berkurang otomatis saat terjual, kembali saat faktur dibatalkan, restock dan penyesuaian tercatat di mutasi stok
-- **Laporan:** ringkasan, per produk, per pelanggan, dan piutang, dengan ekspor Excel dan PDF
+- **Laporan:** ringkasan, produk, treatment, per pelanggan, dan piutang, dengan ekspor Excel dan PDF
 - **Cetak:** faktur A4 dan struk thermal 80 mm (PDF)
 - **Dua peran:** Admin / Owner dan Staf / Kasir
 
@@ -16,7 +17,7 @@ Aplikasi web pencatatan dan laporan penjualan untuk Narumi Skincare. Kasir menca
 | Transaksi, pembayaran, pelanggan | Semua | Milik sendiri dan 7 hari terakhir |
 | Dashboard | Seluruh toko | Penjualan sendiri |
 | Harga modal, laba, laporan | Ya | Tidak |
-| Kelola produk, stok, pengguna | Ya | Tidak |
+| Kelola produk, treatment, stok, pengguna | Ya | Tidak |
 | Batalkan faktur | Ya | Tidak |
 
 ## Menjalankan
@@ -62,7 +63,7 @@ Jangan jalankan `db:seed` di database online karena password akun contohnya tert
 
 | Tombol | Fungsi |
 | --- | --- |
-| `F2` | Cari produk |
+| `F2` | Cari produk atau treatment |
 | `F4` | Cari pelanggan |
 | `F8` | Uang diterima / nominal DP |
 | `F9` | Simpan transaksi |

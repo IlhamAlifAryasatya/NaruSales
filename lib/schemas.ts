@@ -24,6 +24,14 @@ const id = z.string().min(1).max(50);
 const email = z.string().trim().toLowerCase().pipe(z.email("Email tidak valid"));
 // bcrypt hanya membaca 72 byte pertama
 const password = z.string().min(8, "Password minimal 8 karakter").max(72, "Password maksimal 72 karakter");
+const MAX_PROOF_BYTES = 2_000_000;
+/** Browser selalu mengirim JPEG hasil kompresi, jadi format lain ditolak. */
+const proof = z
+  .custom<Uint8Array<ArrayBuffer>>(
+    (v) => v instanceof Uint8Array && v[0] === 0xff && v[1] === 0xd8 && v[2] === 0xff,
+    "Foto bukti tidak valid",
+  )
+  .refine((v) => v.length <= MAX_PROOF_BYTES, "Ukuran foto bukti terlalu besar");
 const method = z.enum(["CASH", "TRANSFER", "QRIS", "OTHER"]);
 
 export const loginSchema = z.object({ email, password: z.string().min(1, "Password wajib diisi") });
@@ -67,7 +75,7 @@ export const saleSchema = z.object({
     .array(z.object({ productId: id, qty: positiveQty, discount: money }))
     .min(1, "Tambahkan minimal satu produk atau treatment")
     .max(200, "Maksimal 200 baris per faktur"),
-  payment: z.object({ amount: money, method }),
+  payment: z.object({ amount: money, method, proof: proof.nullish() }),
   /** Total yang dilihat kasir; ditolak bila harga produk berubah di tengah jalan. */
   expectedTotal: money,
 });
@@ -78,7 +86,10 @@ export const paymentSchema = z.object({
   amount: money.min(1, "Nominal harus lebih dari 0"),
   method,
   notes: optionalText(200),
+  proof: proof.nullish(),
 });
+
+export const proofSchema = z.object({ paymentId: id, image: proof });
 
 export const userSchema = z
   .object({
@@ -98,4 +109,5 @@ export type CustomerInput = z.output<typeof customerSchema>;
 export type StockInput = z.output<typeof stockSchema>;
 export type SaleInput = z.output<typeof saleSchema>;
 export type PaymentInput = z.output<typeof paymentSchema>;
+export type ProofInput = z.output<typeof proofSchema>;
 export type UserInput = z.output<typeof userSchema>;

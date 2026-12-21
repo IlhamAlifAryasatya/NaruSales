@@ -2,7 +2,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays, startOfDay, today } from "@/lib/dates";
 import { adjustStock, deleteCustomer, deleteProduct, saveProduct, saveUser } from "@/lib/services/master";
 import { buildReport, getDashboard } from "@/lib/services/reports";
+import { getProof, saveProof } from "@/lib/services/proofs";
 import { addPayment, cancelSale, createSale } from "@/lib/services/sales";
+import { proofSchema } from "@/lib/schemas";
 import { createTestDb, saleInput } from "./helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -118,6 +120,41 @@ describe("pembayaran", () => {
     await t.db.sale.update({ where: { id }, data: { date: startOfDay(addDays(today(), -30)) } });
     await expect(addPayment(t.db, t.staff, pay(id, 1_000))).rejects.toThrow("tidak ditemukan");
     await expect(addPayment(t.db, t.other, pay(id, 1_000))).resolves.toEqual({ remaining: 9_000 });
+  });
+});
+
+describe("bukti pembayaran", () => {
+  const jpeg = (...rest: number[]) => new Uint8Array([0xff, 0xd8, 0xff, ...rest]);
+  const paymentOf = async (saleId: string) => (await t.db.payment.findFirstOrThrow({ where: { saleId } })).id;
+
+  it("tersimpan bersama transaksi, dan hanya admin yang boleh mengganti", async () => {
+    const { id } = await createSale(
+      t.db, t.staff, saleInput([line(t.a.id, 1)], 10_000, { payment: { amount: 10_000, method: "TRANSFER", proof: jpeg(1) } }),
+    );
+    const paymentId = await paymentOf(id);
+    expect([...(await getProof(t.db, t.staff, paymentId))!]).toEqual([...jpeg(1)]);
+    await expect(saveProof(t.db, t.staff, { paymentId, image: jpeg(2) })).rejects.toThrow("Minta admin");
+    await saveProof(t.db, t.admin, { paymentId, image: jpeg(2) });
+    expect([...(await getProof(t.db, t.staff, paymentId))!]).toEqual([...jpeg(2)]);
+  });
+
+  it("bisa menyusul, tapi bukti faktur lama kasir lain tidak terbaca", async () => {
+    const { id } = await createSale(t.db, t.other, saleInput([line(t.a.id, 1)], 10_000));
+    const paymentId = await paymentOf(id);
+    await saveProof(t.db, t.other, { paymentId, image: jpeg(3) });
+    await t.db.sale.update({ where: { id }, data: { date: startOfDay(addDays(today(), -30)) } });
+    expect(await getProof(t.db, t.staff, paymentId)).toBeNull();
+    expect(await getProof(t.db, t.other, paymentId)).not.toBeNull();
+  });
+
+  it("menolak file selain JPEG dan yang terlalu besar", () => {
+    const valid = (image: unknown) => proofSchema.safeParse({ paymentId: "x", image }).success;
+    expect(valid(jpeg(1))).toBe(true);
+    expect(valid(new TextEncoder().encode("<svg onload=alert(1)>"))).toBe(false);
+    expect(valid("data:image/jpeg;base64,xx")).toBe(false);
+    const big = new Uint8Array(2_000_001);
+    big.set(jpeg());
+    expect(valid(big)).toBe(false);
   });
 });
 

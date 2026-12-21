@@ -122,9 +122,18 @@ model Payment {
   amount    Int
   method    PaymentMethod @default(CASH)
   notes     String?
+  proof     PaymentProof?
   createdAt DateTime      @default(now())
 
   @@index([saleId])
+}
+
+/// Foto bukti bayar (JPEG). Dipisah agar daftar pembayaran tetap ringan.
+model PaymentProof {
+  paymentId String   @id
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  image     Bytes
+  createdAt DateTime @default(now())
 }
 
 model StockMovement {

@@ -57,7 +57,10 @@ export function getSale(db: PrismaClient, actor: Actor, id: string) {
           product: { select: { sku: true, name: true } },
         },
       },
-      payments: { orderBy: { date: "asc" }, select: { id: true, date: true, amount: true, method: true, notes: true } },
+      payments: {
+        orderBy: { date: "asc" },
+        select: { id: true, date: true, amount: true, method: true, notes: true, proof: { select: { paymentId: true } } },
+      },
     },
   });
 }

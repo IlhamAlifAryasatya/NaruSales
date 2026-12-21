@@ -13,6 +13,8 @@ export function paymentStatus(total: number, paid: number): PaymentStatus {
   return paid > 0 ? "PARTIAL" : "UNPAID";
 }
 
+const proofData = (image: PaymentInput["proof"]) => (image ? { create: { image } } : undefined);
+
 /** INV-YYYYMMDD-0001, berurutan per hari. Faktur batal tetap ikut dihitung. */
 async function nextInvoiceNumber(tx: Tx, day: string) {
   const prefix = `INV-${day.replaceAll("-", "")}-`;
@@ -81,7 +83,10 @@ async function insertSale(tx: Tx, actor: Actor, input: SaleInput) {
       paymentStatus: status,
       notes: input.notes,
       items: { create: items },
-      payments: paidAmount > 0 ? { create: { amount: paidAmount, method: input.payment.method, date } } : undefined,
+      payments:
+        paidAmount > 0
+          ? { create: { amount: paidAmount, method: input.payment.method, date, proof: proofData(input.payment.proof) } }
+          : undefined,
     },
     select: { id: true, invoiceNumber: true, totalAmount: true, paidAmount: true },
   });
@@ -151,6 +156,7 @@ export async function addPayment(db: PrismaClient, actor: Actor, input: PaymentI
         method: input.method,
         notes: input.notes,
         date: dayWithCurrentTime(input.date),
+        proof: proofData(input.proof),
       },
     });
     return { remaining: sale.totalAmount - paidAmount };

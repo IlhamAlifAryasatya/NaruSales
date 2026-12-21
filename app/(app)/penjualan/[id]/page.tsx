@@ -11,6 +11,7 @@ import { formatNumber, formatRupiah } from "@/lib/money";
 import { getSale } from "@/lib/services/sale-queries";
 import { requireUser } from "@/lib/session";
 import { CancelButton } from "./cancel-button";
+import { PaymentProof } from "./payment-proof";
 
 export const metadata: Metadata = { title: "Detail Faktur" };
 
@@ -55,7 +56,7 @@ export default async function SaleDetailPage({ params }: PageProps<"/penjualan/[
           <Table>
             <thead>
               <tr>
-                <Th>Produk</Th>
+                <Th>Item</Th>
                 <Th className="text-right">Qty</Th>
                 <Th className="text-right">Harga</Th>
                 <Th className="text-right">Diskon</Th>
@@ -94,6 +95,11 @@ export default async function SaleDetailPage({ params }: PageProps<"/penjualan/[
                   <div>
                     <p className="font-medium">{METHOD_LABEL[p.method]}</p>
                     <p className="text-xs text-muted">{formatDateTime(p.date)}{p.notes && `, ${p.notes}`}</p>
+                    <PaymentProof
+                      paymentId={p.id}
+                      hasProof={p.proof !== null}
+                      canUpload={!sale.isDeleted && (p.proof === null || user.role === "ADMIN")}
+                    />
                   </div>
                   <span className="whitespace-nowrap font-semibold tabular-nums">{formatRupiah(p.amount)}</span>
                 </li>
