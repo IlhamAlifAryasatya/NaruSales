@@ -1,0 +1,11 @@
+.git
+.next
+node_modules
+generated
+docs
+.pgdata
+.playwright-mcp
+.claude
+*.db*
+.env
+.env.local
